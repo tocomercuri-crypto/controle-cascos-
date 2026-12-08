@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Cascos de Injetores</title>
+<style>
+:root {
+  --bg: #f5f5f5;
+  --card: #ffffff;
+  --primary: #1a56db;
+  --primary-hover: #1648b8;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
+  --success: #16a34a;
+  --success-bg: #f0fdf4;
+  --text: #1f2937;
+  --text-secondary: #6b7280;
+  --border: #e5e7eb;
+  --input-bg: #f9fafb;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+.header {
+  background: var(--primary);
+  color: white;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.header h1 { font-size: 1.25rem; font-weight: 600; }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.header-stats { display: flex; gap: 12px; font-size: 0.875rem; }
+.header-stats span {
+  background: rgba(255,255,255,0.15);
+  padding: 4px 12px;
+  border-radius: 20px;
+}
+.btn-refresh {
+  background: rgba(255,255,255,0.2);
+  border: none;
+  color: white;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.btn-refresh:hover { background: rgba(255,255,255,0.3); }
+.container { max-width: 900px; margin: 0 auto; padding: 20px; }
+.status-bar {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 16px;
+  margin-bottom: 16px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+.status-dot.connected { background: var(--success); }
+.status-dot.error { background: var(--danger); }
+.status-dot.loading { background: var(--warning); animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+.tabs {
+  display: flex; gap: 4px; margin-bottom: 20px;
+  background: var(--card); border-radius: 10px;
+  padding: 4px; border: 1px solid var(--border);
+}
+.tab {
+  flex: 1; padding: 10px 16px; border: none;
+  background: transparent; border-radius: 8px;
+  cursor: pointer; font-size: 0.9rem;
+  font-weight: 500; color: var(--text-secondary);
+  transition: all 0.2s;
+}
+.tab.active { background: var(--primary); color: white; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.form-card {
+  background: var(--card); border-radius: 12px;
+  padding: 24px; border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.form-card h2 { font-size: 1.1rem; margin-bottom: 16px; }
+.form-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+}
+@media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-group.full { grid-column: 1 / -1; }
+.form-group label {
+  font-size: 0.8rem; font-weight: 500;
+  color: var(--text-secondary);
+  text-transform: uppercase; letter-spacing: 0.03em;
+}
+.form-group input, .form-group textarea {
+  padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: 8px; font-size: 0.95rem;
+  background: var(--input-bg); color: var(--text);
+  outline: none; transition: border-color 0.2s;
+}
+.form-group input:focus, .form-group textarea:focus { border-color: var(--primary); }
+.form-group textarea { resize: vertical; min-height: 60px; }
+.btn {
+  padding: 10px 20px; border: none; border-radius: 8px;
+  font-size: 0.95rem; font-weight: 500; cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-primary { background: var(--primary); color: white; margin-top: 16px; width: 100%; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-sm { padding: 6px 12px; font-size: 0.8rem; border-radius: 6px; }
+.btn-success { background: var(--success); color: white; }
+.btn-danger { background: var(--danger); color: white; }
+.btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-secondary); }
+.list-controls {
+  display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;
+}
+.search-input {
+  flex: 1; min-width: 200px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 8px;
+  font-size: 0.95rem; background: var(--card); outline: none;
+}
+.search-input:focus { border-color: var(--primary); }
+.filter-btn {
+  padding: 8px 14px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--card);
+  cursor: pointer; font-size: 0.85rem;
+  color: var(--text-secondary); transition: all 0.2s;
+}
+.filter-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+.entry-card {
+  background: var(--card); border-radius: 12px;
+  padding: 16px; border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+.entry-card.overdue { border-left: 4px solid var(--danger); background: var(--danger-bg); }
+.entry-card.warning { border-left: 4px solid var(--warning); background: var(--warning-bg); }
+.entry-card.returned { border-left: 4px solid var(--success); background: var(--success-bg); opacity: 0.8; }
+.entry-header {
+  display: flex; justify-content: space-between;
+  align-items: flex-start; margin-bottom: 8px;
+}
+.entry-name { font-weight: 600; font-size: 1rem; }
+.entry-badge {
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+}
+.badge-overdue { background: var(--danger); color: white; }
+.badge-warning { background: var(--warning); color: white; }
+.badge-pending { background: var(--text-secondary); color: white; }
+.badge-returned { background: var(--success); color: white; }
+.entry-details {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px; font-size: 0.85rem;
+  color: var(--text-secondary); margin-bottom: 10px;
+}
+.entry-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text-secondary); }
+.toast {
+  position: fixed; bottom: 20px; right: 20px;
+  background: #1f2937; color: white;
+  padding: 12px 20px; border-radius: 10px;
+  font-size: 0.9rem; z-index: 1000;
+  transform: translateY(100px); opacity: 0;
+  transition: all 0.3s ease;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  display: none; align-items: center; justify-content: center;
+  z-index: 999; padding: 20px;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: var(--card); border-radius: 12px;
+  padding: 24px; max-width: 400px; width: 100%;
+}
+.modal h3 { margin-bottom: 12px; }
+.modal p { color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.6s linear infinite; vertical-align: middle; margin-right: 6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Controle de Cascos</h1>
+  <div class="header-right">
+    <div class="header-stats">
+      <span id="stat-pending">0 pendentes</span>
+      <span id="stat-overdue">0 atrasados</span>
+    </div>
+    <button class="btn-refresh" id="btn-refresh" title="Atualizar dados">&#x21bb; Atualizar</button>
+  </div>
+</div>
+<div class="container">
+  <div class="status-bar">
+    <div class="status-dot" id="status-dot"></div>
+    <span id="status-text">Conectando ao Google Sheets...</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-tab="register">Registrar Venda</button>
+    <button class="tab" data-tab="list">Pendências</button>
+    <button class="tab" data-tab="history">Histórico</button>
+  </div>
+  <div class="tab-content active" id="tab-register">
+    <div class="form-card">
+      <h2>Nova venda com casco pendente</h2>
+      <div class="form-grid">
+        <div class="form-group"><label>Nome do cliente</label><input type="text" id="client-name" placeholder="Ex: João da Silva"></div>
+        <div class="form-group"><label>Telefone</label><input type="tel" id="client-phone" placeholder="(11) 99999-9999"></div>
+        <div class="form-group"><label>Tipo do injetor</label><input type="text" id="injector-type" placeholder="Ex: CRI2-16, 0445110..."></div>
+        <div class="form-group"><label>Quantidade de cascos</label><input type="number" id="qty" value="1" min="1"></div>
+        <div class="form-group"><label>Data da venda</label><input type="date" id="sale-date"></div>
+        <div class="form-group"><label>Prazo para devolução (dias)</label><input type="number" id="deadline-days" value="30" min="1"></div>
+        <div class="form-group full"><label>Observação (opcional)</label><textarea id="notes" placeholder="Alguma informação extra..."></textarea></div>
+      </div>
+      <button class="btn btn-primary" id="btn-save">Registrar venda</button>
+    </div>
+  </div>
+  <div class="tab-content" id="tab-list">
+    <div class="list-controls">
+      <input type="text" class="search-input" id="search" placeholder="Buscar cliente ou injetor...">
+      <button class="filter-btn active" data-filter="all">Todos</button>
+      <button class="filter-btn" data-filter="overdue">Atrasados</button>
+      <button class="filter-btn" data-filter="warning">Vencendo</button>
+    </div>
+    <div id="entries-list"></div>
+  </div>
+  <div class="tab-content" id="tab-history">
+    <div class="list-controls">
+      <input type="text" class="search-input" id="search-history" placeholder="Buscar no histórico...">
+    </div>
+    <div id="history-list"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="modal-title"></h3>
+    <p id="modal-text"></p>
+    <div class="modal-actions">
+      <button class="btn btn-sm btn-outline" id="modal-cancel">Cancelar</button>
+      <button class="btn btn-sm btn-success" id="modal-confirm">Confirmar</button>
+    </div>
+  </div>
+</div>
+<script>
+(function() {
+  var SPREADSHEET_ID = "1u4zxAamod00Y0Mra2Hj2-ADximFQqRbUlLMjUYIi7iE";
+  var SHEET_NAME = "Cascos";
+  var DATA_RANGE = SHEET_NAME + "!A:J";
+  var mcp = null;
+  var sheets = null;
+  var allData = [];
+  var currentFilter = "all";
+
+  function esc(str) {
+    if (!str) return "";
+    var d = document.createElement("div");
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  function showToast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function() { t.classList.remove("show"); }, 2500);
+  }
+
+  function setStatus(state, text) {
+    var dot = document.getElementById("status-dot");
+    var txt = document.getElementById("status-text");
+    dot.className = "status-dot " + state;
+    txt.textContent = text;
+  }
+
+  function formatDateBR(dateStr) {
+    if (!dateStr) return "—";
+    var parts = dateStr.split("/");
+    if (parts.length === 3) return dateStr;
+    parts = dateStr.split("-");
+    if (parts.length === 3) return parts[2] + "/" + parts[1] + "/" + parts[0];
+    return dateStr;
+  }
+
+  function toISO(dateStr) {
+    if (!dateStr) return "";
+    if (dateStr.indexOf("-") > -1) return dateStr;
+    var parts = dateStr.split("/");
+    if (parts.length === 3) return parts[2] + "-" + parts[1] + "-" + parts[0];
+    return dateStr;
+  }
+
+  function daysUntilDeadline(deadlineStr) {
+    var iso = toISO(deadlineStr);
+    if (!iso) return 999;
+    var today = new Date(); today.setHours(0,0,0,0);
+    var deadline = new Date(iso + "T12:00:00"); deadline.setHours(0,0,0,0);
+    return Math.ceil((deadline - today) / (1000*60*60*24));
+  }
+
+  function getStatus(entry) {
+    if (entry.status === "Devolvido") return "returned";
+    var days = daysUntilDeadline(entry.deadline);
+    if (days < 0) return "overdue";
+    if (days <= 5) return "warning";
+    return "pending";
+  }
+
+  function getStatusLabel(s) {
+    switch(s) {
+      case "overdue": return "Atrasado";
+      case "warning": return "Vencendo";
+      case "pending": return "Pendente";
+      case "returned": return "Devolvido";
+      default: return "";
+    }
+  }
+
+  function parseRows(rows) {
+    if (!rows || rows.length < 2) return [];
+    var result = [];
+    for (var i = 1; i < rows.length; i++) {
+      var row = rows[i];
+      if (!row || !row[0]) continue;
+      result.push({
+        rowIndex: i + 1,
+        id: row[0] || "",
+        name: row[1] || "",
+        phone: row[2] || "",
+        injector: row[3] || "",
+        qty: row[4] || "1",
+        saleDate: row[5] || "",
+        deadline: row[6] || "",
+        status: row[7] || "Pendente",
+        returnDate: row[8] || "",
+        notes: row[9] || ""
+      });
+    }
+    return result;
+  }
+
+  async function loadData() {
+    if (!sheets) return;
+    setStatus("loading", "Carregando dados...");
+    try {
+      var result = await sheets.get_values({
+        spreadsheetId: SPREADSHEET_ID,
+        range: DATA_RANGE
+      });
+      var rows = result && result.values ? result.values : [];
+      allData = parseRows(rows);
+      setStatus("connected", "Conectado ao Google Sheets");
+      updateStats();
+      renderList();
+      renderHistory();
+    } catch(e) {
+      setStatus("error", "Erro ao carregar: " + (e.message || e));
+    }
+  }
+
+  async function appendRow(entry) {
+    if (!sheets) { showToast("Google Sheets não conectado"); return false; }
+    var id = Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+    try {
+      await sheets.append_values({
+        spreadsheetId: SPREADSHEET_ID,
+        range: SHEET_NAME + "!A1",
+        values: [[
+          id, entry.name, entry.phone, entry.injector,
+          entry.qty, entry.saleDate, entry.deadline,
+          "Pendente", "", entry.notes
+        ]]
+      });
+      return true;
+    } catch(e) {
+      showToast("Erro ao salvar: " + (e.message || e));
+      return false;
+    }
+  }
+
+  async function updateRow(rowIndex, colIndex, value) {
+    if (!sheets) return false;
+    var col = String.fromCharCode(65 + colIndex);
+    var range = SHEET_NAME + "!" + col + rowIndex;
+    try {
+      await sheets.update_values({
+        spreadsheetId: SPREADSHEET_ID,
+        range: range,
+        values: [[value]]
+      });
+      return true;
+    } catch(e) {
+      showToast("Erro ao atualizar: " + (e.message || e));
+      return false;
+    }
+  }
+
+  function updateStats() {
+    var pending = allData.filter(function(e) { return e.status !== "Devolvido"; });
+    var overdue = pending.filter(function(e) { return getStatus(e) === "overdue"; });
+    document.getElementById("stat-pending").textContent = pending.length + " pendente(s)";
+    document.getElementById("stat-overdue").textContent = overdue.length + " atrasado(s)";
+  }
+
+  document.querySelectorAll(".tab").forEach(function(tab) {
+    tab.addEventListener("click", function() {
+      document.querySelectorAll(".tab").forEach(function(t) { t.classList.remove("active"); });
+      document.querySelectorAll(".tab-content").forEach(function(c) { c.classList.remove("active"); });
+      tab.classList.add("active");
+      document.getElementById("tab-" + tab.dataset.tab).classList.add("active");
+    });
+  });
+
+  document.getElementById("sale-date").value = new Date().toISOString().split("T")[0];
+
+  document.getElementById("btn-save").addEventListener("click", async function() {
+    var name = document.getElementById("client-name").value.trim();
+    var phone = document.getElementById("client-phone").value.trim();
+    var injector = document.getElementById("injector-type").value.trim();
+    var qty = document.getElementById("qty").value || "1";
+    var saleDate = document.getElementById("sale-date").value;
+    var deadlineDays = parseInt(document.getElementById("deadline-days").value) || 30;
+    var notes = document.getElementById("notes").value.trim();
+    if (!name) { showToast("Informe o nome do cliente"); return; }
+    if (!saleDate) { showToast("Informe a data da venda"); return; }
+    var deadline = new Date(saleDate + "T12:00:00");
+    deadline.setDate(deadline.getDate() + deadlineDays);
+    var deadlineStr = deadline.toISOString().split("T")[0];
+    var btn = document.getElementById("btn-save");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Salvando...';
+    var ok = await appendRow({
+      name: name, phone: phone, injector: injector,
+      qty: qty, saleDate: saleDate, deadline: deadlineStr, notes: notes
+    });
+    btn.disabled = false;
+    btn.textContent = "Registrar venda";
+    if (ok) {
+      document.getElementById("client-name").value = "";
+      document.getElementById("client-phone").value = "";
+      document.getElementById("injector-type").value = "";
+      document.getElementById("qty").value = "1";
+      document.getElementById("notes").value = "";
+      document.getElementById("deadline-days").value = "30";
+      showToast("Venda registrada no Google Sheets!");
+      await loadData();
+    }
+  });
+
+  document.querySelectorAll(".filter-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      document.querySelectorAll(".filter-btn").forEach(function(b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      currentFilter = btn.dataset.filter;
+      renderList();
+    });
+  });
+  document.getElementById("search").addEventListener("input", renderList);
+  document.getElementById("search-history").addEventListener("input", renderHistory);
+
+  function renderList() {
+    var search = document.getElementById("search").value.toLowerCase();
+    var container = document.getElementById("entries-list");
+    var entries = allData.filter(function(e) { return e.status !== "Devolvido"; });
+    if (currentFilter === "overdue") entries = entries.filter(function(e) { return getStatus(e) === "overdue"; });
+    else if (currentFilter === "warning") entries = entries.filter(function(e) { return getStatus(e) === "warning"; });
+    if (search) {
+      entries = entries.filter(function(e) {
+        return e.name.toLowerCase().indexOf(search) >= 0 ||
+          (e.injector && e.injector.toLowerCase().indexOf(search) >= 0) ||
+          (e.phone && e.phone.indexOf(search) >= 0);
+      });
+    }
+    entries.sort(function(a, b) {
+      var sa = getStatus(a) === "overdue" ? 0 : getStatus(a) === "warning" ? 1 : 2;
+      var sb = getStatus(b) === "overdue" ? 0 : getStatus(b) === "warning" ? 1 : 2;
+      if (sa !== sb) return sa - sb;
+      return new Date(toISO(a.deadline)) - new Date(toISO(b.deadline));
+    });
+    if (entries.length === 0) {
+      container.innerHTML = '<div class="empty-state"><p>Nenhuma pendência encontrada</p></div>';
+      return;
+    }
+    container.innerHTML = entries.map(function(e) {
+      var status = getStatus(e);
+      var days = daysUntilDeadline(e.deadline);
+      var daysText = "";
+      if (days < 0) daysText = Math.abs(days) + " dia(s) atrasado";
+      else if (days === 0) daysText = "Vence hoje!";
+      else daysText = days + " dia(s) restante(s)";
+      return '<div class="entry-card ' + status + '">' +
+        '<div class="entry-header"><span class="entry-name">' + esc(e.name) + '</span>' +
+        '<span class="entry-badge badge-' + status + '">' + getStatusLabel(status) + '</span></div>' +
+        '<div class="entry-details">' +
+        '<div>📋 <strong>' + esc(e.injector || "—") + '</strong></div>' +
+        '<div>📦 <strong>' + esc(String(e.qty)) + '</strong> casco(s)</div>' +
+        '<div>📅 Vendido: <strong>' + formatDateBR(e.saleDate) + '</strong></div>' +
+        '<div>⏰ Prazo: <strong>' + formatDateBR(e.deadline) + '</strong></div>' +
+        (e.phone ? '<div>📞 <strong>' + esc(e.phone) + '</strong></div>' : '') +
+        '<div>⏳ <strong>' + daysText + '</strong></div></div>' +
+        (e.notes ? '<div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:8px">📝 ' + esc(e.notes) + '</div>' : '') +
+        '<div class="entry-actions">' +
+        '<button class="btn btn-sm btn-success" data-action="return" data-row="' + e.rowIndex + '">✓ Devolveu</button></div></div>';
+    }).join("");
+    container.querySelectorAll('[data-action="return"]').forEach(function(btn) {
+      btn.addEventListener("click", function() { doReturn(parseInt(btn.dataset.row)); });
+    });
+  }
+
+  function renderHistory() {
+    var search = document.getElementById("search-history").value.toLowerCase();
+    var container = document.getElementById("history-list");
+    var entries = allData.filter(function(e) { return e.status === "Devolvido"; });
+    if (search) {
+      entries = entries.filter(function(e) {
+        return e.name.toLowerCase().indexOf(search) >= 0 ||
+          (e.injector && e.injector.toLowerCase().indexOf(search) >= 0);
+      });
+    }
+    entries.sort(function(a, b) {
+      return new Date(toISO(b.returnDate)) - new Date(toISO(a.returnDate));
+    });
+    if (entries.length === 0) {
+      container.innerHTML = '<div class="empty-state"><p>Nenhuma devolução registrada</p></div>';
+      return;
+    }
+    container.innerHTML = entries.map(function(e) {
+      return '<div class="entry-card returned"><div class="entry-header">' +
+        '<span class="entry-name">' + esc(e.name) + '</span>' +
+        '<span class="entry-badge badge-returned">Devolvido</span></div>' +
+        '<div class="entry-details">' +
+        '<div>📋 <strong>' + esc(e.injector || "—") + '</strong></div>' +
+        '<div>📦 <strong>' + esc(String(e.qty)) + '</strong> casco(s)</div>' +
+        '<div>📅 Vendido: <strong>' + formatDateBR(e.saleDate) + '</strong></div>' +
+        '<div>✅ Devolvido: <strong>' + formatDateBR(e.returnDate) + '</strong></div></div></div>';
+    }).join("");
+  }
+
+  async function doReturn(rowIndex) {
+    var today = new Date().toISOString().split("T")[0];
+    var ok1 = await updateRow(rowIndex, 7, "Devolvido");
+    var ok2 = await updateRow(rowIndex, 8, today);
+    if (ok1 && ok2) {
+      showToast("Devolução registrada!");
+      await loadData();
+    }
+  }
+
+  document.getElementById("btn-refresh").addEventListener("click", function() { loadData(); });
+
+  async function init() {
+    setStatus("loading", "Conectando ao Google Sheets...");
+    try {
+      mcp = await claude.use("mcp");
+      if (!mcp) { setStatus("error", "Conector MCP não disponível. Conecte o Google Sheets."); return; }
+      var server = await mcp.server("Google Sheets");
+      if (!server) { setStatus("error", "Google Sheets não conectado. Ative o conector."); return; }
+      sheets = server;
+      await loadData();
+    } catch(e) {
+      setStatus("error", "Erro: " + (e.message || e));
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>
