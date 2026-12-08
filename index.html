@@ -231,6 +231,8 @@ body {
         <div class="form-group"><label>Telefone</label><input type="tel" id="client-phone" placeholder="(11) 99999-9999"></div>
         <div class="form-group"><label>Tipo do injetor</label><input type="text" id="injector-type" placeholder="Ex: CRI2-16, 0445110..."></div>
         <div class="form-group"><label>Quantidade de cascos</label><input type="number" id="qty" value="1" min="1"></div>
+        <div class="form-group"><label>Valor unitário (R$)</label><input type="number" id="unit-price" placeholder="0,00" min="0" step="0.01"></div>
+        <div class="form-group"><label>Valor total (R$)</label><input type="number" id="total-price" placeholder="Calculado automaticamente" min="0" step="0.01"></div>
         <div class="form-group"><label>Data da venda</label><input type="date" id="sale-date"></div>
         <div class="form-group"><label>Prazo para devolução (dias)</label><input type="number" id="deadline-days" value="30" min="1"></div>
         <div class="form-group full"><label>Observação (opcional)</label><textarea id="notes" placeholder="Alguma informação extra..."></textarea></div>
@@ -297,7 +299,7 @@ body {
   var SPREADSHEET_ID = "1u4zxAamod00Y0Mra2Hj2-ADximFQqRbUlLMjUYIi7iE";
   var SHEET_NAME = "Cascos";
   var CLIENTS_SHEET = "Clientes";
-  var DATA_RANGE = SHEET_NAME + "!A:J";
+  var DATA_RANGE = SHEET_NAME + "!A:L";
   var CLIENTS_RANGE = CLIENTS_SHEET + "!A:E";
   var mcp = null;
   var sheets = null;
@@ -371,15 +373,25 @@ body {
 
   function parseRows(rows) {
     if (!rows || rows.length < 2) return [];
+    var headers = rows[0];
     var result = [];
     for (var i = 1; i < rows.length; i++) {
       var row = rows[i];
       if (!row || !row[0]) continue;
       result.push({
-        rowIndex: i + 1, id: row[0] || "", name: row[1] || "",
-        phone: row[2] || "", injector: row[3] || "", qty: row[4] || "1",
-        saleDate: row[5] || "", deadline: row[6] || "",
-        status: row[7] || "Pendente", returnDate: row[8] || "", notes: row[9] || ""
+        rowIndex: i + 1,
+        id: row[0] || "",
+        name: row[1] || "",
+        phone: row[2] || "",
+        injector: row[3] || "",
+        qty: row[4] || "1",
+        saleDate: row[5] || "",
+        deadline: row[6] || "",
+        status: row[7] || "Pendente",
+        returnDate: row[8] || "",
+        notes: row[9] || "",
+        unitPrice: row[10] || "",
+        totalPrice: row[11] || ""
       });
     }
     return result;
@@ -392,8 +404,12 @@ body {
       var row = rows[i];
       if (!row || !row[0]) continue;
       result.push({
-        rowIndex: i + 1, id: row[0] || "", name: row[1] || "",
-        phone: row[2] || "", address: row[3] || "", date: row[4] || ""
+        rowIndex: i + 1,
+        id: row[0] || "",
+        name: row[1] || "",
+        phone: row[2] || "",
+        address: row[3] || "",
+        date: row[4] || ""
       });
     }
     return result;
@@ -403,16 +419,26 @@ body {
     if (!sheets) return;
     setStatus("loading", "Carregando dados...");
     try {
-      var result = await sheets.get_values({ spreadsheetId: SPREADSHEET_ID, range: DATA_RANGE });
+      var result = await sheets.get_values({
+        spreadsheetId: SPREADSHEET_ID,
+        range: DATA_RANGE
+      });
       var rows = result && result.values ? result.values : [];
       allData = parseRows(rows);
       try {
-        var clResult = await sheets.get_values({ spreadsheetId: SPREADSHEET_ID, range: CLIENTS_RANGE });
+        var clResult = await sheets.get_values({
+          spreadsheetId: SPREADSHEET_ID,
+          range: CLIENTS_RANGE
+        });
         var clRows = clResult && clResult.values ? clResult.values : [];
         allClients = parseClients(clRows);
       } catch(ce) { allClients = []; }
       setStatus("connected", "Conectado ao Google Sheets");
-      updateStats(); renderList(); renderHistory(); renderClients(); renderReport();
+      updateStats();
+      renderList();
+      renderHistory();
+      renderClients();
+      renderReport();
     } catch(e) {
       setStatus("error", "Erro ao carregar: " + (e.message || e));
     }
@@ -423,20 +449,45 @@ body {
     var id = Date.now().toString(36) + Math.random().toString(36).slice(2,5);
     try {
       await sheets.append_values({
-        spreadsheetId: SPREADSHEET_ID, range: SHEET_NAME + "!A1",
-        values: [[id, entry.name, entry.phone, entry.injector, entry.qty, entry.saleDate, entry.deadline, "Pendente", "", entry.notes]]
+        spreadsheetId: SPREADSHEET_ID,
+        range: SHEET_NAME + "!A1",
+        values: [[
+          id,
+          entry.name,
+          entry.phone,
+          entry.injector,
+          entry.qty,
+          entry.saleDate,
+          entry.deadline,
+          "Pendente",
+          "",
+          entry.notes,
+          entry.unitPrice,
+          entry.totalPrice
+        ]]
       });
       return true;
-    } catch(e) { showToast("Erro ao salvar: " + (e.message || e)); return false; }
+    } catch(e) {
+      showToast("Erro ao salvar: " + (e.message || e));
+      return false;
+    }
   }
 
   async function updateRow(rowIndex, colIndex, value) {
     if (!sheets) return false;
     var col = String.fromCharCode(65 + colIndex);
+    var range = SHEET_NAME + "!" + col + rowIndex;
     try {
-      await sheets.update_values({ spreadsheetId: SPREADSHEET_ID, range: SHEET_NAME + "!" + col + rowIndex, values: [[value]] });
+      await sheets.update_values({
+        spreadsheetId: SPREADSHEET_ID,
+        range: range,
+        values: [[value]]
+      });
       return true;
-    } catch(e) { showToast("Erro ao atualizar: " + (e.message || e)); return false; }
+    } catch(e) {
+      showToast("Erro ao atualizar: " + (e.message || e));
+      return false;
+    }
   }
 
   function updateStats() {
@@ -446,6 +497,7 @@ body {
     document.getElementById("stat-overdue").textContent = overdue.length + " atrasado(s)";
   }
 
+  // Tabs
   document.querySelectorAll(".tab").forEach(function(tab) {
     tab.addEventListener("click", function() {
       document.querySelectorAll(".tab").forEach(function(t) { t.classList.remove("active"); });
@@ -457,6 +509,18 @@ body {
 
   document.getElementById("sale-date").value = new Date().toISOString().split("T")[0];
 
+  // Auto-calcular valor total
+  function calcTotal() {
+    var qty = parseFloat(document.getElementById("qty").value) || 0;
+    var unit = parseFloat(document.getElementById("unit-price").value) || 0;
+    if (qty > 0 && unit > 0) {
+      document.getElementById("total-price").value = (qty * unit).toFixed(2);
+    }
+  }
+  document.getElementById("qty").addEventListener("input", calcTotal);
+  document.getElementById("unit-price").addEventListener("input", calcTotal);
+
+  // Save
   document.getElementById("btn-save").addEventListener("click", async function() {
     var name = document.getElementById("client-name").value.trim();
     var phone = document.getElementById("client-phone").value.trim();
@@ -465,6 +529,8 @@ body {
     var saleDate = document.getElementById("sale-date").value;
     var deadlineDays = parseInt(document.getElementById("deadline-days").value) || 30;
     var notes = document.getElementById("notes").value.trim();
+    var unitPrice = document.getElementById("unit-price").value || "";
+    var totalPrice = document.getElementById("total-price").value || "";
     if (!name) { showToast("Informe o nome do cliente"); return; }
     if (!saleDate) { showToast("Informe a data da venda"); return; }
     var deadline = new Date(saleDate + "T12:00:00");
@@ -473,7 +539,11 @@ body {
     var btn = document.getElementById("btn-save");
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span>Salvando...';
-    var ok = await appendRow({ name: name, phone: phone, injector: injector, qty: qty, saleDate: saleDate, deadline: deadlineStr, notes: notes });
+    var ok = await appendRow({
+      name: name, phone: phone, injector: injector,
+      qty: qty, saleDate: saleDate, deadline: deadlineStr, notes: notes,
+      unitPrice: unitPrice, totalPrice: totalPrice
+    });
     btn.disabled = false;
     btn.textContent = "Registrar venda";
     if (ok) {
@@ -483,11 +553,14 @@ body {
       document.getElementById("qty").value = "1";
       document.getElementById("notes").value = "";
       document.getElementById("deadline-days").value = "30";
+      document.getElementById("unit-price").value = "";
+      document.getElementById("total-price").value = "";
       showToast("Venda registrada no Google Sheets!");
       await loadData();
     }
   });
 
+  // Filters
   document.querySelectorAll(".filter-btn").forEach(function(btn) {
     btn.addEventListener("click", function() {
       document.querySelectorAll(".filter-btn").forEach(function(b) { b.classList.remove("active"); });
@@ -501,6 +574,7 @@ body {
   document.getElementById("search-clients").addEventListener("input", renderClients);
   document.getElementById("search-report").addEventListener("input", renderReport);
 
+  // Save client
   document.getElementById("btn-save-client").addEventListener("click", async function() {
     var name = document.getElementById("cl-name").value.trim();
     var phone = document.getElementById("cl-phone").value.trim();
@@ -512,13 +586,19 @@ body {
     var id = Date.now().toString(36) + Math.random().toString(36).slice(2,5);
     var today = new Date().toISOString().split("T")[0];
     try {
-      await sheets.append_values({ spreadsheetId: SPREADSHEET_ID, range: CLIENTS_SHEET + "!A1", values: [[id, name, phone, address, today]] });
+      await sheets.append_values({
+        spreadsheetId: SPREADSHEET_ID,
+        range: CLIENTS_SHEET + "!A1",
+        values: [[id, name, phone, address, today]]
+      });
       document.getElementById("cl-name").value = "";
       document.getElementById("cl-phone").value = "";
       document.getElementById("cl-address").value = "";
       showToast("Cliente cadastrado!");
       await loadData();
-    } catch(e) { showToast("Erro ao cadastrar: " + (e.message || e)); }
+    } catch(e) {
+      showToast("Erro ao cadastrar: " + (e.message || e));
+    }
     btn.disabled = false;
     btn.textContent = "Cadastrar cliente";
   });
@@ -529,7 +609,8 @@ body {
     var list = allClients;
     if (search) {
       list = list.filter(function(c) {
-        return c.name.toLowerCase().indexOf(search) >= 0 || (c.phone && c.phone.indexOf(search) >= 0);
+        return c.name.toLowerCase().indexOf(search) >= 0 ||
+          (c.phone && c.phone.indexOf(search) >= 0);
       });
     }
     if (list.length === 0) {
@@ -567,7 +648,8 @@ body {
     var groups = Object.values(grouped);
     if (search) {
       groups = groups.filter(function(g) {
-        return g.name.toLowerCase().indexOf(search) >= 0 || (g.phone && g.phone.indexOf(search) >= 0);
+        return g.name.toLowerCase().indexOf(search) >= 0 ||
+          (g.phone && g.phone.indexOf(search) >= 0);
       });
     }
     groups.sort(function(a, b) { return b.totalQty - a.totalQty; });
@@ -585,7 +667,7 @@ body {
       var details = g.entries.map(function(e) {
         var st = getStatus(e);
         return '<div style="padding:6px 0;border-top:1px solid var(--border);font-size:0.85rem;display:flex;justify-content:space-between;align-items:center">' +
-          '<span>' + esc(e.injector || "—") + ' × ' + esc(String(e.qty)) + '</span>' +
+          '<span>' + esc(e.injector || "—") + ' × ' + esc(String(e.qty)) + (e.totalPrice ? ' (R$ ' + esc(e.totalPrice) + ')' : '') + '</span>' +
           '<span>' + formatDateBR(e.saleDate) + ' → ' + formatDateBR(e.deadline) + '</span>' +
           '<span class="entry-badge badge-' + st + '" style="font-size:0.7rem">' + getStatusLabel(st) + '</span>' +
         '</div>';
@@ -646,6 +728,8 @@ body {
           '<div>⏰ Prazo: <strong>' + formatDateBR(e.deadline) + '</strong></div>' +
           (e.phone ? '<div>📞 <strong>' + esc(e.phone) + '</strong></div>' : '') +
           '<div>⏳ <strong>' + daysText + '</strong></div>' +
+          (e.unitPrice ? '<div>💰 Unit: <strong>R$ ' + esc(e.unitPrice) + '</strong></div>' : '') +
+          (e.totalPrice ? '<div>💵 Total: <strong>R$ ' + esc(e.totalPrice) + '</strong></div>' : '') +
         '</div>' +
         (e.notes ? '<div style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:8px">📝 ' + esc(e.notes) + '</div>' : '') +
         '<div class="entry-actions">' +
@@ -654,7 +738,10 @@ body {
       '</div>';
     }).join("");
     container.querySelectorAll('[data-action="return"]').forEach(function(btn) {
-      btn.addEventListener("click", function() { doReturn(parseInt(btn.dataset.row)); });
+      btn.addEventListener("click", function() {
+        var row = parseInt(btn.dataset.row);
+        doReturn(row);
+      });
     });
   }
 
@@ -664,10 +751,13 @@ body {
     var entries = allData.filter(function(e) { return e.status === "Devolvido"; });
     if (search) {
       entries = entries.filter(function(e) {
-        return e.name.toLowerCase().indexOf(search) >= 0 || (e.injector && e.injector.toLowerCase().indexOf(search) >= 0);
+        return e.name.toLowerCase().indexOf(search) >= 0 ||
+          (e.injector && e.injector.toLowerCase().indexOf(search) >= 0);
       });
     }
-    entries.sort(function(a, b) { return new Date(toISO(b.returnDate)) - new Date(toISO(a.returnDate)); });
+    entries.sort(function(a, b) {
+      return new Date(toISO(b.returnDate)) - new Date(toISO(a.returnDate));
+    });
     if (entries.length === 0) {
       container.innerHTML = '<div class="empty-state"><p>Nenhuma devolução registrada</p></div>';
       return;
@@ -683,6 +773,7 @@ body {
           '<div>📦 <strong>' + esc(String(e.qty)) + '</strong> casco(s)</div>' +
           '<div>📅 Vendido: <strong>' + formatDateBR(e.saleDate) + '</strong></div>' +
           '<div>✅ Devolvido: <strong>' + formatDateBR(e.returnDate) + '</strong></div>' +
+          (e.totalPrice ? '<div>💵 Total: <strong>R$ ' + esc(e.totalPrice) + '</strong></div>' : '') +
         '</div>' +
       '</div>';
     }).join("");
@@ -692,21 +783,33 @@ body {
     var today = new Date().toISOString().split("T")[0];
     var ok1 = await updateRow(rowIndex, 7, "Devolvido");
     var ok2 = await updateRow(rowIndex, 8, today);
-    if (ok1 && ok2) { showToast("Devolução registrada!"); await loadData(); }
+    if (ok1 && ok2) {
+      showToast("Devolução registrada!");
+      await loadData();
+    }
   }
 
   document.getElementById("btn-refresh").addEventListener("click", function() { loadData(); });
 
+  // Init
   async function init() {
     setStatus("loading", "Conectando ao Google Sheets...");
     try {
       mcp = await claude.use("mcp");
-      if (!mcp) { setStatus("error", "Conector MCP não disponível. Conecte o Google Sheets."); return; }
+      if (!mcp) {
+        setStatus("error", "Conector MCP não disponível. Conecte o Google Sheets.");
+        return;
+      }
       var server = await mcp.server("Google Sheets");
-      if (!server) { setStatus("error", "Google Sheets não conectado. Ative o conector."); return; }
+      if (!server) {
+        setStatus("error", "Google Sheets não conectado. Ative o conector.");
+        return;
+      }
       sheets = server;
       await loadData();
-    } catch(e) { setStatus("error", "Erro: " + (e.message || e)); }
+    } catch(e) {
+      setStatus("error", "Erro: " + (e.message || e));
+    }
   }
   init();
 })();
